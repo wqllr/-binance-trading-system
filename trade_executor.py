@@ -307,8 +307,12 @@ class TradeExecutor:
                 order = self.orders[order_id]
                 order.status = OrderStatus[order_info['status']]
                 order.filled_quantity = float(order_info['executedQty'])
-                order.avg_price = float(order_info['cummulativeQuoteQty']) / float(order_info['executedQty']) 
-                                 if float(order_info['executedQty']) > 0 else 0.0
+                
+                # 计算平均价格
+                executed_qty = float(order_info['executedQty'])
+                cummulative_quote_qty = float(order_info['cummulativeQuoteQty'])
+                order.avg_price = cummulative_quote_qty / executed_qty if executed_qty > 0 else 0.0
+                
                 order.updated_time = datetime.now()
                 
                 logger.debug(f"订单状态更新: {order_id} - {order.status.value} - 成交: {order.filled_quantity:.6f}")

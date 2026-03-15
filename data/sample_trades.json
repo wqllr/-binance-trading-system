@@ -1,0 +1,18 @@
+[
+  {
+    "timestamp": "2024-01-01 10:00:00",
+    "symbol": "BTCUSDT",
+    "side": "BUY",
+    "price": 40000.0,
+    "quantity": 0.01,
+    "pnl": 200.0
+  },
+  {
+    "timestamp": "2024-01-01 12:00:00",
+    "symbol": "ETHUSDT",
+    "side": "BUY",
+    "price": 2000.0,
+    "quantity": 0.1,
+    "pnl": 50.0
+  }
+]

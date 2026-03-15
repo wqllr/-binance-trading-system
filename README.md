@@ -1,5 +1,15 @@
 # 🚀 币安交易系统
 
+[![CI/CD Pipeline](https://github.com/YOUR_USERNAME/binance-trading-system/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR_USERNAME/binance-trading-system/actions/workflows/ci.yml)
+[![Codecov](https://codecov.io/gh/YOUR_USERNAME/binance-trading-system/branch/main/graph/badge.svg)](https://codecov.io/gh/YOUR_USERNAME/binance-trading-system)
+[![PyPI version](https://badge.fury.io/py/binance-trading-system.svg)](https://pypi.org/project/binance-trading-system/)
+[![Python Versions](https://img.shields.io/pypi/pyversions/binance-trading-system.svg)](https://pypi.org/project/binance-trading-system/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![GitHub stars](https://img.shields.io/github/stars/YOUR_USERNAME/binance-trading-system.svg)](https://github.com/YOUR_USERNAME/binance-trading-system/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/YOUR_USERNAME/binance-trading-system.svg)](https://github.com/YOUR_USERNAME/binance-trading-system/network)
+[![GitHub issues](https://img.shields.io/github/issues/YOUR_USERNAME/binance-trading-system.svg)](https://github.com/YOUR_USERNAME/binance-trading-system/issues)
+[![Docker Pulls](https://img.shields.io/docker/pulls/YOUR_USERNAME/binance-trading-system.svg)](https://hub.docker.com/r/YOUR_USERNAME/binance-trading-system)
+
 一个完整的币安加密货币交易系统，支持实时数据采集、策略交易、风险管理和自动执行。
 
 ## ✨ 特性
