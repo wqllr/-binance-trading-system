@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  binance-web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: binance-trading-web
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    networks:
+      - binance-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  binance-network:
+    driver: bridge

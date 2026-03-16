@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚀 币安交易系统 - 可视化界面</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #1a73e8;
+            --success-color: #0d9d58;
+            --danger-color: #ea4335;
+            --warning-color: #fbbc05;
+            --dark-bg: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #e8eaed;
+            --border-color: #3c4043;
+        }
+        
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .navbar {
+            background-color: var(--card-bg) !important;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            margin-bottom: 20px;
+            transition: transform 0.3s;
+        }
+        
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        
+        .card-header {
+            background-color: rgba(0,0,0,0.2);
+            border-bottom: 1px solid var(--border-color);
+            font-weight: 600;
+        }
+        
+        .stat-card {
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        
+        .stat-label {
+            color: #aaa;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .positive {
+            color: var(--success-color);
+        }
+        
+        .negative {
+            color: var(--danger-color);
+        }
+        
+        .neutral {
+            color: var(--warning-color);
+        }
+        
+        .price-up {
+            color: var(--success-color);
+        }
+        
+        .price-down {
+            color: var(--danger-color);
+        }
+        
+        .table-dark {
+            background-color: var(--card-bg);
+            color: var(--text-color);
+        }
+        
+        .table-dark th {
+            border-color: var(--border-color);
+            background-color: rgba(0,0,0,0.2);
+        }
+        
+        .table-dark td {
+            border-color: var(--border-color);
+        }
+        
+        .btn-primary {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+        
+        .btn-success {
+            background-color: var(--success-color);
+            border-color: var(--success-color);
+        }
+        
+        .btn-danger {
+            background-color: var(--danger-color);
+            border-color: var(--danger-color);
+        }
+        
+        .status-badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        
+        .status-running {
+            background-color: rgba(13, 157, 88, 0.2);
+            color: var(--success-color);
+        }
+        
+        .status-stopped {
+            background-color: rgba(234, 67, 53, 0.2);
+            color: var(--danger-color);
+        }
+        
+        .chart-container {
+            height: 300px;
+            width: 100%;
+        }
+        
+        .trade-form {
+            background-color: rgba(0,0,0,0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        
+        .last-update {
+            font-size: 0.8rem;
+            color: #888;
+            text-align: right;
+        }
+        
+        .socket-status {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        
+        .socket-connected {
+            background-color: var(--success-color);
+        }
+        
+        .socket-disconnected {
+            background-color: var(--danger-color);
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-chart-line me-2"></i>
+                <strong>🚀 币安交易系统</strong>
+            </a>
+            <div class="d-flex align-items-center">
+                <div class="me-3">
+                    <span id="socketStatus" class="socket-status socket-connected"></span>
+                    <small>实时连接</small>
+                </div>
+                <div class="last-update">
+                    最后更新: <span id="lastUpdate">--:--:--</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <!-- 仪表板概览 -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card stat-card">
+                    <div class="stat-label">总资产价值</div>
+                    <div class="stat-value" id="totalValue">$ --</div>
+                    <div class="stat-label">
+                        <span id="totalPnl" class="positive">+0.00%</span>
+                        今日收益
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card">
+                    <div class="stat-label">可用余额</div>
+                    <div class="stat-value" id="balance">$ --</div>
+                    <div class="stat-label">USDT</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card">
+                    <div class="stat-label">持仓数量</div>
+                    <div class="stat-value" id="positionsCount">0</div>
+                    <div class="stat-label">个币种</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card">
+                    <div class="stat-label">系统状态</div>
+                    <div class="stat-value">
+                        <span id="systemStatus" class="status-badge status-running">运行中</span>
+                    </div>
+                    <div class="stat-label">正常运行时间: <span id="uptime">24h</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- 左侧：价格图表和交易 -->
+            <div class="col-lg-8">
+                <!-- 价格图表 -->
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-chart-bar me-2"></i>价格图表</span>
+                        <div>
+                            <select id="chartSymbol" class="form-select form-select-sm d-inline-block w-auto">
+                                <option value="BTCUSDT">BTC/USDT</option>
+                                <option value="ETHUSDT">ETH/USDT</option>
+                                <option value="BNBUSDT">BNB/USDT</option>
+                                <option value="SOLUSDT">SOL/USDT</option>
+                                <option value="ADAUSDT">ADA/USDT</option>
+                            </select>
+                            <select id="chartPeriod" class="form-select form-select-sm d-inline-block w-auto ms-2">
+                                <option value="24h">24小时</option>
+                                <option value="7d">7天</option>
+                                <option value="30d">30天</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div id="priceChart" class="chart-container"></div>
+                    </div>
+                </div>
+
+                <!-- 快速交易 -->
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-exchange-alt me-2"></i>快速交易
+                    </div>
+                    <div class="card-body">
+                        <div class="trade-form">
+                            <div class="row">
+                                <div class="col-md-3">
+                                    <label class="form-label">交易对</label>
+                                    <select id="tradeSymbol" class="form-select">
+                                        <option value="BTCUSDT">BTC/USDT</option>
+                                        <option value="ETHUSDT">ETH/USDT</option>
+                                        <option value="BNBUSDT">BNB/USDT</option>
+                                        <option value="SOLUSDT">SOL/USDT</option>
+                                        <option value="ADAUSDT">ADA/USDT</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">方向</label>
+                                    <select id="tradeSide" class="form-select">
+                                        <option value="BUY">买入</option>
+                                        <option value="SELL">卖出</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">数量</label>
+                                    <input type="number" id="tradeAmount" class="form-control" placeholder="0.00" step="0.01" min="0">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">价格 (可选)</label>
+                                    <input type="number" id="tradePrice" class="form-control" placeholder="市价" step="0.01" min="0">
+                                </div>
+                            </div>
+                            <div class="row mt-3">
+                                <div class="col-md-6">
+                                    <div class="d-grid">
+                                        <button id="btnBuy" class="btn btn-success btn-lg" onclick="executeTrade('BUY')">
+                                            <i class="fas fa-arrow-up me-2"></i>买入
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="d-grid">
+                                        <button id="btnSell" class="btn btn-danger btn-lg" onclick="executeTrade('SELL')">
+                                            <i class="fas fa-arrow-down me-2"></i>卖出
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mt-3" id="tradeResult"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：价格列表和持仓 -->
+            <div class="col-lg-4">
+                <!-- 实时价格 -->
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-coins me-2"></i>实时价格
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-dark table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>币种</th>
+                                        <th>价格</th>
+                                        <th>24h涨跌</th>
+                                        <th>24h成交量</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="priceTable">
+                                    <!-- 价格数据将通过JS动态填充 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 持仓列表 -->
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-wallet me-2"></i>当前持仓
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-dark table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>币种</th>
+                                        <th>数量</th>
+                                        <th>价值</th>
+                                        <th>盈亏</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="positionsTable">
+                                    <!-- 持仓数据将通过JS动态填充 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 最近交易 -->
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-history me-2"></i>最近交易
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-dark table-hover mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>时间</th>
+                                        <th>方向</th>
+                                        <th>价格</th>
+                                        <th>数量</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tradesTable">
+                                    <!-- 交易数据将通过JS动态填充 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 系统信息 -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-info-circle me-2"></i>系统信息
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <small class="text-muted">版本</small>
+                                <div>v1.0.0</div>
+                            </div>
+                            <div class="col-md-3">
+                                <small class="text-muted">最后更新</small>
+                                <div id="systemLastUpdate">--:--:--</div>
+                            </div>
+                            <div class="col-md-3">
+                                <small class="text-muted">WebSocket状态</small>
+                                <div><span id="wsStatus" class="positive">已连接</span></div>
+                            </div>
+                            <div class="col-md-3">
+                                <small class="text-muted">数据延迟</small>
+                                <div><span id="dataLatency">0ms</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 全局变量
+        let socket;
+        let lastUpdateTime = Date.now();
+        let priceChart = null;
+        
+        // 初始化WebSocket连接
+        function initWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const host = window.location.host;
+            socket = io(`${protocol}//${host}`);
+            
+            socket.on('connect', () => {
+                console.log('WebSocket已连接');
+                updateSocketStatus(true);
+            });
+            
+            socket.on('disconnect', () => {
+                console.log('WebSocket已断开');
+                updateSocketStatus(false);
+            });
+            
+            socket.on('price_update', (data) => {
+                updatePriceTable(data.prices);
+                updateLastUpdate();
+            });
+            
+            socket.on('dashboard_update', (data) => {
+                updateDashboard(data.dashboard);
+            });
+            
+            socket.on('connected', (data) => {
+                console.log('服务器连接成功:', data.message);
+            });
+        }
+        
+        // 更新Socket状态显示
+        function updateSocketStatus(connected) {
+            const statusElement = document.getElementById('socketStatus');
+            const wsStatusElement = document.getElementById('wsStatus');
+            
+            if (connected) {
+                statusElement.className = 'socket-status socket-connected';
+                wsStatusElement.textContent = '已连接';
+                wsStatusElement.className = 'positive';
+            } else {
+                statusElement.className = 'socket-status socket-disconnected';
+                wsStatusElement.textContent = '已断开';
+                wsStatusElement.className = 'negative';
+            }
+        }
+        
+        // 更新最后更新时间
+        function updateLastUpdate() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('zh-CN');
+            document.getElementById('lastUpdate').textContent = timeString;
+            
+            // 计算数据延迟
+            const latency = Date.now() - lastUpdateTime;
+            document.getElementById('dataLatency').textContent = `${latency}ms`;
+            lastUpdateTime = Date.now();
+        }
+        
+        // 更新价格表格
+        function updatePriceTable(prices) {
+            const tableBody = document.getElementById('priceTable');
+            tableBody.innerHTML = '';
+            
+            for (const [symbol, data] of Object.entries(prices)) {
+                const changeClass = data.change_24h >= 0 ? 'price-up' : 'price-down';
+                const changeSign = data.change_24h >= 0 ? '+' : '';
+                const volume = formatNumber(data.volume_24h);
+                
+                const row = `
+                    <tr>
+                        <td><strong>${symbol.replace('USDT', '')}</strong></td>
+                        <td>$${formatPrice(data.current)}</td>
+                        <td class="${changeClass}">${changeSign}${data.change_24h.toFixed(2)}%</td>
+                        <td>$${volume}</td>
+                    </tr>
+                `;
+                tableBody.innerHTML += row;
+            }
+        }
+        
+        // 更新仪表板数据
+        function updateDashboard(dashboard) {
+            document.getElementById('totalValue').textContent = `$${formatPrice(dashboard.total_value)}`;
+            document.getElementById('balance').textContent = `$${formatPrice(dashboard.balance)}`;
+            document.getElementById('positionsCount').textContent = dashboard.positions_count;
+            document.getElementById('systemLastUpdate').textContent = dashboard.last_update;
+            
+            // 更新盈亏
+            const pnlElement = document.getElementById('totalPnl');
+            const pnlClass = dashboard.total_pnl >= 0 ? 'positive' : 'negative';
+            const pnlSign = dashboard.total_pnl >= 0 ? '+' : '';
+            pnlElement.textContent = `${pnlSign}${dashboard.total_pnl_percent.toFixed(2)}%`;
+            pnlElement.className = pnlClass;
+            
+            // 更新系统状态
+            const statusElement = document.getElementById('systemStatus');
+            if (dashboard.system_status === '运行中') {
+                statusElement.className = 'status-badge status-running';
+            } else {
+                statusElement.className = 'status-badge status-stopped';
+            }
+            statusElement.textContent = dashboard.system_status;
+        }
+        
+        // 加载持仓数据
+        function loadPositions() {
+            fetch('/positions')
+                .then(response => response.json())
+                .then(positions => {
+                    const tableBody = document.getElementById('positionsTable');
+                    tableBody.innerHTML = '';
+                    
+                    for (const [symbol, data] of Object.entries(positions)) {
+                        const pnlClass = data.pnl >= 0 ? 'positive' : 'negative';
+                        const pnlSign = data.pnl >= 0 ? '+' : '';
+                        
+                        const row = `
+                            <tr>
+                                <td>${symbol.replace('USDT', '')}</td>
+                                <td>${data.amount.toFixed(4)}</td>
+                                <td>$${formatPrice(data.current_value)}</td>
+                                <td class="${pnlClass}">${pnlSign}$${formatPrice(data.pnl)} (${pnlSign}${data.pnl_percent.toFixed(2)}%)</td>
+                            </tr>
+                        `;
+                        tableBody.innerHTML += row;
+                    }
+                });
+        }
+        
+        // 加载交易历史
+        function loadTrades() {
+            fetch('/trades')
+                .then(response => response.json())
+                .then(trades => {
+                    const tableBody = document.getElementById('tradesTable');
+                    tableBody.innerHTML = '';
+                    
+                    // 只显示最近5条交易
+                    const recentTrades = trades.slice(-5).reverse();
+                    
+                    for (const trade of recentTrades) {
+                        const sideClass = trade.side === 'BUY' ? 'positive' : 'negative';
+                        const sideText = trade.side === 'BUY' ? '买入' : '卖出';
+                        
+                        const row = `
+                            <tr>
+                                <td>${trade.time.split(' ')[1]}</td>
+                                <td class="${sideClass}">${sideText}</td>
+                                <td>$${formatPrice(trade.price)}</td>
+                                <td>${trade.amount.toFixed(4)}</td>
+                            </tr>
+                        `;
+                        tableBody.innerHTML += row;
+                    }
+                });
+        }
+        
+        // 加载价格图表
+        function loadPriceChart() {
+            const symbol = document.getElementById('chartSymbol').value;
+            const period = document.getElementById('chartPeriod').value;
+            
+            fetch(`/price_chart/${symbol}?period=${period}`)
+                .then(response => response.json())
+                .then(data => {
+                    const trace = {
+                        x: data.times,
+                        y: data.prices,
+                        type: 'scatter',
+                        mode: 'lines',
+                        line: { color: '#1a73e8', width: 2 },
+                        fill: 'tozeroy',
+                        fillcolor: 'rgba(26, 115, 232, 0.1)'
+                    };
+                    
+                    const layout = {
+                        title: `${symbol.replace('USDT', '')}/USDT 价格走势`,
+                        xaxis: { 
+                            title: '时间',
+                            gridcolor: '#3c4043',
+                            zerolinecolor: '#3c4043'
+                        },
+                        yaxis: { 
+                            title: '价格 (USDT)',
+                            gridcolor: '#3c4043',
+                            zerolinecolor: '#3c4043'
+                        },
+                        plot_bgcolor: 'rgba(0,0,0,0)',
+                        paper_bgcolor: 'rgba(0,0,0,0)',
+                        font: { color: '#e8eaed' },
+                        margin: { t: 30, r: 30, b: 50, l: 50 }
+                    };
+                    
+                    if (priceChart) {
+                        Plotly.react('priceChart', [trace], layout);
+                    } else {
+                        priceChart = Plotly.newPlot('priceChart', [trace], layout);
+                    }
+                });
+        }
+        
+        // 执行交易
+        function executeTrade(side) {
+            const symbol = document.getElementById('tradeSymbol').value;
+            const amount = parseFloat(document.getElementById('tradeAmount').value);
+            const price = document.getElementById('tradePrice').value || null;
+            
+            if (!amount || amount <= 0) {
+                showTradeResult('请输入有效的交易数量', 'danger');
+                return;
+            }
+            
+            const tradeData = {
+                symbol: symbol,
+                side: side,
+                amount: amount,
+                price: price ? parseFloat(price) : null
+            };
+            
+            fetch('/execute_trade', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(tradeData)
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    showTradeResult(`交易成功！订单号: ${result.trade.id}`, 'success');
+                    // 刷新数据
+                    loadPositions();
+                    loadTrades();
+                    // 清空表单
+                    document.getElementById('tradeAmount').value = '';
+                    document.getElementById('tradePrice').value = '';
+                } else {
+                    showTradeResult(`交易失败: ${result.error}`, 'danger');
+                }
+            })
+            .catch(error => {
+                showTradeResult(`请求错误: ${error.message}`, 'danger');
+            });
+        }
+        
+        // 显示交易结果
+        function showTradeResult(message, type) {
+            const resultElement = document.getElementById('tradeResult');
+            const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+            
+            resultElement.innerHTML = `
+                <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            `;
+            
+            // 3秒后自动消失
+            setTimeout(() => {
+                const alert = resultElement.querySelector('.alert');
+                if (alert) {
+                    alert.classList.remove('show');
+                    setTimeout(() => resultElement.innerHTML = '', 300);
+                }
+            }, 3000);
+        }
+        
+        // 工具函数：格式化价格
+        function formatPrice(price) {
+            if (price >= 1000) {
+                return price.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+            } else if (price >= 1) {
+                return price.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            } else {
+                return price.toLocaleString('zh-CN', { minimumFractionDigits: 4, maximumFractionDigits: 6 });
+            }
+        }
+        
+        // 工具函数：格式化大数字
+        function formatNumber(num) {
+            if (num >= 1000000000) {
+                return (num / 1000000000).toFixed(1) + 'B';
+            } else if (num >= 1000000) {
+                return (num / 1000000).toFixed(1) + 'M';
+            } else if (num >= 1000) {
+                return (num / 1000).toFixed(1) + 'K';
+            }
+            return num.toFixed(0);
+        }
+        
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化WebSocket
+            initWebSocket();
+            
+            // 加载初始数据
+            fetch('/dashboard').then(r => r.json()).then(updateDashboard);
+            fetch('/prices').then(r => r.json()).then(updatePriceTable);
+            loadPositions();
+            loadTrades();
+            loadPriceChart();
+            
+            // 设置最后更新时间
+            updateLastUpdate();
+            
+            // 图表选择器事件监听
+            document.getElementById('chartSymbol').addEventListener('change', loadPriceChart);
+            document.getElementById('chartPeriod').addEventListener('change', loadPriceChart);
+            
+            // 自动刷新图表（每30秒）
+            setInterval(loadPriceChart, 30000);
+            
+            // 自动刷新持仓和交易（每10秒）
+            setInterval(() => {
+                loadPositions();
+                loadTrades();
+            }, 10000);
+            
+            // 更新交易表单中的价格
+            document.getElementById('tradeSymbol').addEventListener('change', function() {
+                const symbol = this.value;
+                fetch('/prices')
+                    .then(response => response.json())
+                    .then(prices => {
+                        if (prices[symbol]) {
+                            document.getElementById('tradePrice').placeholder = `市价: $${formatPrice(prices[symbol].current)}`;
+                        }
+                    });
+            });
+            
+            // 初始设置价格占位符
+            const initialSymbol = document.getElementById('tradeSymbol').value;
+            fetch('/prices')
+                .then(response => response.json())
+                .then(prices => {
+                    if (prices[initialSymbol]) {
+                        document.getElementById('tradePrice').placeholder = `市价: $${formatPrice(prices[initialSymbol].current)}`;
+                    }
+                });
+        });
+    </script>
+</body>
+</html>
